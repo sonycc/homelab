@@ -21,6 +21,14 @@ services:
       DOCKER_TLS_CERTDIR: /certs
       DOCKER_TLS_SAN: DNS:dind
 
+    # Pins the public hostnames to NPM on vm-core's vmbr1 address, so image pushes
+    # skip Cloudflare's 100 MB upload cap.
+    # The registry's token endpoint is gitlab.<domain>/jwt/auth, hence both.
+    # Job containers use host networking and inherit this.
+    extra_hosts:
+      - "registry.${DOMAIN:?DOMAIN not set}:10.10.10.20"
+      - "gitlab.${DOMAIN:?DOMAIN not set}:10.10.10.20"
+
     volumes:
       - dind_certs:/certs
 
@@ -52,16 +60,10 @@ services:
       # How this host reaches GitLab. On the old host it was http://gitlab:80 over a
       # shared Docker network; across VMs that name does not resolve.
       #
-      # Two options, unresolved until the runner actually moves:
-      #   - the public URL, which hairpins out through Cloudflare and back. Works with
-      #     no extra plumbing, but a WAN outage takes CI down with it.
-      #   - vm-core's vmbr1 address with an extra_hosts entry pinning the public
-      #     hostname to it, so TLS still validates against the wildcard cert. Needs NPM
-      #     to publish 443 on that address first — today it publishes nothing but the
-      #     admin UI on loopback, since all ingress arrives from cloudflared over the
-      #     Docker network. The firewall rule for vm-ci → vm-core:443 already exists in
-      #     anticipation of this.
-      GITLAB_INTERNAL_URL: ${GITLAB_INTERNAL_URL:?GITLAB_INTERNAL_URL not set}
+      # The public URL hairpins out through Cloudflare and back, so a WAN outage takes
+      # CI down with it. Pinning gitlab.<domain> to vm-core via extra_hosts on this
+      # service, as dind does, would avoid that.
+      GITLAB_INTERNAL_URL: https://gitlab.${DOMAIN:?DOMAIN not set}
 
     entrypoint: ["/entrypoint.sh"]
 
