@@ -52,8 +52,12 @@ services:
 
     # Admin UI bound to localhost only — not exposed on the LAN. Public traffic
     # still enters solely via the cloudflared tunnel → nginx:80.
+    #
+    # 443 is published on the vmbr1 address only, for vm-ci: CI pushes to the registry
+    # bypass Cloudflare, which caps request bodies at 100 MB.
     ports:
       - "127.0.0.1:81:81"
+      - "10.10.10.20:443:443"
 
     environment:
       TZ: "Europe/Oslo"
